@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perfil do Usuário</title>
+    <link rel="stylesheet" href="css/css.css">
+    <link rel="icon" href="imagens/favicon.png" type="image/png">
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.8.2/css/all.css">
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    
+    <!-- Inicialização do Firebase -->
+    <script>
+        // Configuração do Firebase (igual ao seu cadastro.html)
+        const firebaseConfig = {
+            apiKey: "AIzaSyAcfDrhIqWqXtd44j3uZ0yiiqBEmZ7aW2s",
+            authDomain: "atividade-9a9b8.firebaseapp.com",
+            projectId: "atividade-9a9b8",
+            storageBucket: "atividade-9a9b8.appspot.com",
+            messagingSenderId: "919835195659",
+            appId: "1:919835195659:web:4abc76b8b651aad9f48a0e"
+        };
+        
+        // Initialize Firebase
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+            console.log("Firebase inicializado com sucesso!");
+        } else {
+            firebase.app(); // Já está inicializado
+        }
+    </script>
+    
+    <style>
+        /* Estilos específicos para a página de perfil */
+        .profile-container {
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #fff;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .profile-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .profile-picture {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-bottom: 15px;
+            border: 4px solid #f8f9fa;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .profile-info {
+            margin-bottom: 20px;
+        }
+        
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .info-label {
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .info-value {
+            color: #333;
+        }
+        
+        .btn-logout {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 20px;
+            transition: background-color 0.3s;
+        }
+        
+        .btn-logout:hover {
+            background-color: #c82333;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 18px;
+            color: #666;
+        }
+        
+        .error-message {
+            color: #dc3545;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="profile-container">
+        <div class="profile-header">
+            <img id="profilePicture" class="profile-picture" src="imagens/default-avatar.png" alt="Foto do perfil">
+            <h1 id="userName">Carregando...</h1>
+        </div>
+        
+        <div class="profile-info">
+            <div class="info-item">
+                <span class="info-label">Nome:</span>
+                <span id="profileName" class="info-value">Carregando...</span>
+            </div>
+            
+            <div class="info-item">
+                <span class="info-label">E-mail:</span>
+                <span id="profileEmail" class="info-value">Carregando...</span>
+            </div>
+            
+            <div class="info-item">
+                <span class="info-label">Data de criação da conta:</span>
+                <span id="accountCreated" class="info-value">Carregando...</span>
+            </div>
+            
+            <div class="info-item">
+                <span class="info-label">Último login:</span>
+                <span id="lastLogin" class="info-value">Carregando...</span>
+            </div>
+        </div>
+        
+        <button id="btnLogout" class="btn-logout">Sair</button>
+    </div>
+
+    <script>
+        // Verificar autenticação e carregar dados do usuário
+        document.addEventListener('DOMContentLoaded', function() {
+            const auth = firebase.auth();
+            const db = firebase.firestore();
+            
+            // Elementos da página
+            const profilePicture = document.getElementById('profilePicture');
+            const userName = document.getElementById('userName');
+            const profileName = document.getElementById('profileName');
+            const profileEmail = document.getElementById('profileEmail');
+            const accountCreated = document.getElementById('accountCreated');
+            const lastLogin = document.getElementById('lastLogin');
+            const btnLogout = document.getElementById('btnLogout');
+            
+            // Verificar se o usuário está autenticado
+            auth.onAuthStateChanged(async (user) => {
+                if (user) {
+                    console.log("Usuário logado:", user);
+                    
+                    // Preencher informações básicas
+                    profileEmail.textContent = user.email;
+                    
+                    // Verificar se é um usuário do Google
+                    if (user.providerData && user.providerData[0].providerId === 'google.com') {
+                        // Usuário do Google
+                        userName.textContent = user.displayName || 'Usuário Google';
+                        profileName.textContent = user.displayName || 'Não informado';
+                        
+                        // Foto de perfil do Google
+                        if (user.photoURL) {
+                            profilePicture.src = user.photoURL;
+                        }
+                    } else {
+                        // Usuário email/senha - tentar obter nome do Firestore
+                        try {
+                            const userDoc = await db.collection('users').doc(user.uid).get();
+                            if (userDoc.exists) {
+                                const userData = userDoc.data();
+                                userName.textContent = userData.name || 'Usuário';
+                                profileName.textContent = userData.name || 'Não informado';
+                            } else {
+                                userName.textContent = 'Usuário';
+                                profileName.textContent = 'Não informado';
+                            }
+                        } catch (error) {
+                            console.error("Erro ao buscar dados do usuário:", error);
+                            userName.textContent = 'Usuário';
+                            profileName.textContent = 'Não informado';
+                        }
+                    }
+                    
+                    // Datas de criação e último login
+                    if (user.metadata) {
+                        const createdDate = new Date(user.metadata.creationTime);
+                        const lastSignInDate = new Date(user.metadata.lastSignInTime);
+                        
+                        accountCreated.textContent = createdDate.toLocaleString('pt-BR');
+                        lastLogin.textContent = lastSignInDate.toLocaleString('pt-BR');
+                    } else {
+                        accountCreated.textContent = 'Não disponível';
+                        lastLogin.textContent = 'Não disponível';
+                    }
+                    
+                } else {
+                    // Usuário não está logado, redirecionar para página de login
+                    window.location.href = 'cadastro.html';
+                }
+            });
+            
+            // Logout
+            btnLogout.addEventListener('click', function() {
+                auth.signOut().then(() => {
+                    window.location.href = 'cadastro.html';
+                }).catch((error) => {
+                    console.error("Erro ao fazer logout:", error);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
